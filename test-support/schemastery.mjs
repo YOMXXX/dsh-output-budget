@@ -38,4 +38,10 @@ export default {
   natural() {
     return chain(1200)
   },
+  number() {
+    return chain(0)
+  },
+  array() {
+    return chain([])
+  },
 }

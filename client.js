@@ -53,6 +53,12 @@ window.__ModuleLoader__.load({
         empty: 'Nothing has been condensed in this session yet.',
         emptyHint: 'Run a verbose command — git status, git log, a long listing — and it shows up here.',
         hint: 'Recover the full text with read on the locator in the notice. Switch modes with /budget dry-run, off or apply.',
+        topCommands: 'Top commands (recent)',
+        topCommandsNote: 'From the last 24 digests',
+        copyPath: 'Copy full-text path',
+        pathCopied: 'Path copied',
+        pathCopyFailed: 'Copy failed',
+        rerun: 'Re-run to recover',
         close: 'Close',
         ofOriginal: 'of the original',
         times: 'this session',
@@ -72,6 +78,12 @@ window.__ModuleLoader__.load({
         empty: '本会话还没有被摘要的工具输出。',
         emptyHint: '跑一条啰嗦的命令——git status、git log、长目录列表——这里就会出现记录。',
         hint: '取回原文：read 提示里的 locator。切换模式用 /budget dry-run、off 或 apply。',
+        topCommands: '命令排行（最近）',
+        topCommandsNote: '来自最近 24 条摘要',
+        copyPath: '复制原文路径',
+        pathCopied: '已复制路径',
+        pathCopyFailed: '复制失败',
+        rerun: '重跑可恢复',
         close: '关闭',
         ofOriginal: '占原文',
         times: '本会话',
@@ -82,48 +94,60 @@ window.__ModuleLoader__.load({
 
     const CSS = `
 .dob-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px 0 7px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
-.dob-chip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dob-chip[data-open="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-active)}
+.dob-chip:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.dob-chip[data-open="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}
 .dob-chip[data-empty="true"]{opacity:.72}
 .dob-chip svg{display:block;flex:none;opacity:.9}
 .dob-chip-value{font-variant-numeric:tabular-nums;font-weight:600;color:var(--dsw-alias-label-primary)}
-.dob-chip-unit{color:var(--dsw-alias-label-tertiary);font-size:11px}
-.dob-overlay{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-mask-1);pointer-events:auto}
+.dob-chip-unit{color:var(--dsw-alias-label-secondary);font-size:11px}
+.dob-overlay{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--dsw-alias-bg-base) 55%,transparent);pointer-events:auto}
 .dob-card{width:min(760px,calc(100vw - 40px));max-height:min(80vh,780px);overflow:auto;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 28px 72px rgba(0,0,0,.42);padding:20px 22px 16px}
 .dob-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
 .dob-title{margin:0;font-size:15px;font-weight:650;letter-spacing:.01em}
 .dob-sub{margin:5px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);max-width:58ch}
 .dob-close{border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);border-radius:8px;height:28px;padding:0 10px;font:inherit;font-size:12px;cursor:pointer}
-.dob-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dob-close:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .dob-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:4px}
 .dob-kpi{position:relative;padding:12px 14px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .dob-kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--dob-accent,var(--dsw-alias-brand-primary));opacity:.9}
-.dob-kpi-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary)}
+.dob-kpi-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-secondary)}
 .dob-kpi-value{margin-top:6px;font-size:23px;font-weight:650;line-height:1.1;font-variant-numeric:tabular-nums}
 .dob-kpi-note{margin-top:4px;font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
 .dob-section{margin-top:16px}
 .dob-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px}
 .dob-section-title{font-size:12px;font-weight:600;letter-spacing:.02em}
-.dob-section-note{font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.dob-section-note{font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
 .dob-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}
 .dob-bar-seg{height:100%}
 .dob-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
 .dob-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
 .dob-dot{width:8px;height:8px;border-radius:3px;flex:none}
-.dob-row{display:grid;grid-template-columns:86px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 2px;border-top:1px dashed var(--dsw-alias-border-l1)}
+.dob-row{display:grid;grid-template-columns:86px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 2px;border-top:1px dashed var(--dsw-alias-border-l1)}
 .dob-row:first-child{border-top:0}
 .dob-pill{justify-self:start;font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.dob-cmd-wrap{min-width:0;display:flex;flex-direction:column;gap:2px}
 .dob-cmd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dob-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dob-locator{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+.dob-meta{font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .dob-meta b{color:var(--dsw-alias-state-success-primary);font-weight:600}
+.dob-copy{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.dob-copy:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.dob-copy[data-state="copied"]{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
+.dob-copy[data-state="failed"]{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
+.dob-copy:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dob-noloc{max-width:110px;font-size:10px;line-height:1.2;color:var(--dsw-alias-label-secondary);text-align:right}
 .dob-empty{padding:26px 8px 20px;text-align:center}
 .dob-empty-title{font-size:13px}
-.dob-empty-hint{margin-top:6px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-tertiary)}
-.dob-foot{margin-top:18px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;line-height:1.6;color:var(--dsw-alias-label-tertiary)}
+.dob-empty-hint{margin-top:6px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.dob-foot{margin-top:18px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 .dob-table{margin-top:8px}
 .dob-tr{display:grid;grid-template-columns:minmax(0,1fr) 44px 76px 44px;gap:10px;align-items:center;padding:5px 2px;border-top:1px dashed var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary)}
 .dob-tr:first-child{border-top:0}
 .dob-name{display:inline-flex;align-items:center;gap:7px;color:var(--dsw-alias-label-primary)}
+.dob-cmd-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 76px;gap:10px;align-items:center;padding:5px 2px;border-top:1px dashed var(--dsw-alias-border-l1);font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+.dob-cmd-row:first-child{border-top:0}
+.dob-cmd-row .num{text-align:right;font-variant-numeric:tabular-nums}
+.dob-cmd-row .dob-cmd{color:var(--dsw-alias-label-primary)}
 .dob-tr .num{text-align:right;font-variant-numeric:tabular-nums}
 .dob-spark{display:flex;align-items:flex-end;justify-content:flex-end;gap:2px;height:22px;margin-top:10px;opacity:.9}
 .dob-spark span{flex:0 1 10px;max-width:10px;min-width:2px;min-height:2px;border-radius:2px 2px 0 0;background:var(--dsw-alias-brand-primary);opacity:.45}
@@ -151,7 +175,16 @@ window.__ModuleLoader__.load({
     }
     /** Cheap structural signature; the selector keeps renders churn-free. */
     function keyOf(data) {
-      return [data?.rewritten, data?.savedBytes, data?.previewBytes, (data?.items ?? []).length, data?.lastShape].join('|')
+      const byShape = Object.keys(data?.byShape ?? {}).sort()
+        .map((shape) => `${shape}:${data.byShape[shape]?.count ?? 0}:${data.byShape[shape]?.savedBytes ?? 0}`)
+        .join(',')
+      const items = (data?.items ?? []).map((item) => [
+        item.seq, item.shape, item.command, item.omittedBytes, item.previewBytes, item.locator ?? '',
+      ].join(':')).join(',')
+      return [
+        data?.rewritten, data?.savedBytes, data?.previewBytes, (data?.items ?? []).length,
+        data?.lastShape, byShape, items,
+      ].join('|')
     }
     function setData(next) {
       if (keyOf(next) === keyOf(store.data)) return
@@ -206,12 +239,114 @@ window.__ModuleLoader__.load({
         .sort((left, right) => right.savedBytes - left.savedBytes)
     }
 
+    /**
+     * Aggregate the bounded recent-digest list by exact command. The panel
+     * labels this as a recent view because the host retains only 24 items.
+     * @param {readonly any[]} items
+     * @param {number} limit
+     */
+    function topCommands(items, limit = 5) {
+      const rows = new Map()
+      for (const item of Array.isArray(items) ? items : []) {
+        const command = String(item?.command ?? '').trim()
+        if (command === '') continue
+        const row = rows.get(command) ?? { command, count: 0, savedBytes: 0 }
+        row.count += 1
+        row.savedBytes += Math.max(0, Number(item?.omittedBytes) || 0)
+        rows.set(command, row)
+      }
+      return [...rows.values()]
+        .sort((left, right) => right.savedBytes - left.savedBytes || left.command.localeCompare(right.command))
+        .slice(0, Math.max(0, Math.trunc(limit)))
+    }
+
+    /** Clipboard write with a textarea fallback for restricted WebViews. */
+    async function copyText(value) {
+      const text = String(value ?? '')
+      try {
+        await navigator.clipboard.writeText(text)
+        return true
+      } catch {
+        // Fall back to the selection-based copy command.
+      }
+      try {
+        const area = document.createElement('textarea')
+        area.value = text
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.select()
+        const ok = typeof document.execCommand === 'function' && document.execCommand('copy') === true
+        area.remove()
+        return ok
+      } catch {
+        return false
+      }
+    }
+
     function Glyph(props) {
       const size = props.size ?? 14
       return h('svg', {
         width: size, height: size, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true,
         stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round',
       }, h('path', { d: 'M2.5 4h11M4.5 8h7M6.5 12h3' }))
+    }
+
+    function CopyGlyph(props) {
+      const size = props.size ?? 12
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        'aria-hidden': true,
+        stroke: 'currentColor',
+        strokeWidth: 1.5,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      },
+        h('path', { d: 'M5.5 5.5h7v7h-7z' }),
+        h('path', { d: 'M3.5 3.5h7' }),
+      )
+    }
+
+    function CheckGlyph(props) {
+      const size = props.size ?? 12
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        'aria-hidden': true,
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }, h('path', { d: 'M3 8.5 6.5 12 13 4.5' }))
+    }
+
+    /** One recent digest's recovery control: copy the full-text locator. */
+    function CopyPath(props) {
+      const t = props.translate
+      const [state, setState] = React.useState('idle')
+      React.useEffect(() => {
+        if (state === 'idle') return undefined
+        const timer = setTimeout(() => setState('idle'), 1500)
+        return () => clearTimeout(timer)
+      }, [state])
+      const label = state === 'copied' ? t('pathCopied') : state === 'failed' ? t('pathCopyFailed') : t('copyPath')
+      return h('button', {
+        type: 'button',
+        className: 'dob-copy',
+        'data-state': state,
+        title: label,
+        'aria-label': label,
+        onClick: async () => {
+          const ok = await copyText(props.locator)
+          setState(ok ? 'copied' : 'failed')
+        },
+      }, state === 'copied' ? h(CheckGlyph) : h(CopyGlyph))
     }
 
     function Kpi(props) {
@@ -266,18 +401,47 @@ window.__ModuleLoader__.load({
 
     function Recent(props) {
       const items = [...(props.items ?? [])].slice(-8).reverse()
+      const t = props.translate
       if (items.length === 0) return null
       return h('div', null,
         items.map((item) => {
           const original = item.omittedBytes + item.previewBytes
           return h('div', { key: `${item.seq}`, className: 'dob-row' },
             h('span', { className: 'dob-pill', title: labelOf(item.shape) }, labelOf(item.shape)),
-            h('span', { className: 'dob-cmd', title: item.command }, item.command === '' ? '—' : item.command),
+            h('span', { className: 'dob-cmd-wrap' },
+              h('span', { className: 'dob-cmd', title: item.command }, item.command === '' ? '—' : item.command),
+              item.locator !== undefined && item.locator !== ''
+                ? h('span', { className: 'dob-locator', title: item.locator }, item.locator)
+                : null,
+            ),
             h('span', { className: 'dob-meta' },
               h('b', null, `−${percentOf(item.omittedBytes, original)}%`),
-              ` · ${bytesOf(item.omittedBytes)} → ${bytesOf(item.previewBytes)}`,
-            ))
+              ` · ${bytesOf(original)} → ${bytesOf(item.previewBytes)}`,
+            ),
+            item.locator !== undefined && item.locator !== ''
+              ? h(CopyPath, { locator: item.locator, translate: t })
+              : h('span', { className: 'dob-noloc', title: t('rerun') }, t('rerun')),
+          )
         }))
+    }
+
+    function TopCommands(props) {
+      const rows = topCommands(props.items, 5)
+      const t = props.translate
+      if (rows.length === 0) return null
+      return h('div', { className: 'dob-section' },
+        h('div', { className: 'dob-section-head' },
+          h('span', { className: 'dob-section-title' }, t('topCommands')),
+          h('span', { className: 'dob-section-note' }, t('topCommandsNote')),
+        ),
+        h('div', { className: 'dob-table' },
+          rows.map((row) => h('div', { key: row.command, className: 'dob-cmd-row' },
+            h('span', { className: 'dob-cmd', title: row.command }, row.command),
+            h('span', { className: 'num' }, `${row.count}×`),
+            h('span', { className: 'num' }, bytesOf(row.savedBytes)),
+          )),
+        ),
+      )
     }
 
     function ChipView(props) {
@@ -357,7 +521,7 @@ window.__ModuleLoader__.load({
             h(Kpi, { label: t('saved'), value: bytesOf(saved), note: `≈${tokensOf(saved)} tokens` }),
             h(Kpi, {
               label: t('rewrites'), value: String(rewritten), note: t('times'),
-              accent: 'var(--dsw-alias-state-business-primary)',
+              accent: 'var(--dsw-alias-brand-primary)',
             }),
             h(Kpi, {
               label: t('ratio'), value: `${ratio}%`, note: `${t('ofOriginal')} · ${bytesOf(original)}`,
@@ -381,12 +545,13 @@ window.__ModuleLoader__.load({
                 h(ShapeTable, { rows }),
                 h(Spark, { values: items.map((item) => item.omittedBytes) }),
               ),
+              h(TopCommands, { items, translate: t }),
               h('div', { className: 'dob-section' },
                 h('div', { className: 'dob-section-head' },
                   h('span', { className: 'dob-section-title' }, t('recent')),
                   h('span', { className: 'dob-section-note' }, `${items.length} ${t('runs')}`),
                 ),
-                h(Recent, { items }),
+                h(Recent, { items, translate: t }),
               ),
             ),
 
@@ -487,6 +652,15 @@ window.__ModuleLoader__.load({
           order: 50,
           locale: NS,
         }, Guarded(BudgetPanel, () => null)))
+      },
+      __test: {
+        DICT,
+        topCommands,
+        keyOf,
+        bytesOf,
+        tokensOf,
+        percentOf,
+        shapeRows,
       },
     }
   },

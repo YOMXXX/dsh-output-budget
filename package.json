@@ -1,6 +1,6 @@
 {
   "name": "dsh-output-budget",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Shape-aware tool-output budgeting for DeepSeek Harness: digest noisy command output before it reaches the model, keep the full text one read away, and never truncate errors.",
   "type": "module",
   "license": "MIT",
@@ -36,10 +36,10 @@
     "compaction"
   ],
   "engines": {
-    "dsh": "^0.2.3-alpha.2"
+    "dsh": "^0.3.0-rc.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-spill-policy": "^0.2.3-alpha.2",
+    "@deepseek-ai/dsh-spill-policy": "^0.3.0-rc.2",
     "@deepseek-ai/schemastery": "^3.20.0-alpha.1"
   },
   "scripts": {

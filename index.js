@@ -35,6 +35,8 @@ export const inject = ['tools', 'sessionProjections']
  * @property {boolean} digestSearch
  * @property {boolean} digestPackage
  * @property {boolean} digestTest
+ * @property {string[]} exemptCommands
+ * @property {number} minSavingRatio
  */
 
 export const Config = Schema.object({
@@ -60,6 +62,10 @@ export const Config = Schema.object({
     .description('Keep warnings and errors from package-manager installs.'),
   digestTest: Schema.boolean().default(false)
     .description('Digest test-runner output down to failures and summaries. Off by default: runners vary.'),
+  exemptCommands: Schema.array(Schema.string()).default([])
+    .description('Command prefixes to leave untouched. Leading cd/env wrappers are ignored when matching.'),
+  minSavingRatio: Schema.number().min(0).max(0.95).default(0)
+    .description('Skip a rewrite unless the final preview saves at least this fraction of the original bytes (0–0.95).'),
 })
 
 /**
@@ -78,8 +84,12 @@ export function apply(ctx, config) {
   function commandResult(line) {
     const verb = line.trim().toLowerCase()
     if (verb === '' || verb === 'report') {
+      const exemptCount = Array.isArray(config.exemptCommands) ? config.exemptCommands.length : 0
+      const minSavingRatio = typeof config.minSavingRatio === 'number' && Number.isFinite(config.minSavingRatio)
+        ? config.minSavingRatio : 0
       return `${stats.report()}\nmode: ${currentMode()} · maxContentChars: ${config.maxContentChars}`
         + ` · minChars: ${config.minChars} · spill: ${config.spill}`
+        + ` · exemptCommands: ${exemptCount} · minSavingRatio: ${minSavingRatio}`
     }
     if (verb === 'on' || verb === 'off' || verb === 'dry-run' || verb === 'apply') {
       runtimeMode = verb === 'on' ? 'apply' : verb === 'off' ? 'off' : verb
@@ -95,7 +105,7 @@ export function apply(ctx, config) {
   // The panel reads committed events; a profile without the projection service
   // still gets the budget itself, minus the dashboard.
   if (ctx.sessionProjections !== undefined) {
-    registerOutputBudget(ctx).catch((error) => {
+    Promise.resolve(registerOutputBudget(ctx)).catch((error) => {
       ctx.logger?.warn(`output-budget: projection registration failed (${String(error)})`)
     })
   }

@@ -26,7 +26,7 @@ file**; the READMEs there are generated and must not be edited.
 3. Open the PR with a one-line title and a body that states:
    - what the plugin does in one sentence;
    - that it never rewrites failures, and rewrites only the model-facing text;
-   - what was verified (live digests, failure passthrough, spill round trip, 36 tests);
+   - what was verified (live digests, failure passthrough, spill round trip, 56 tests);
    - that it has no build step, no external binary, and no network access.
 4. After merge, the site and the market pick the entry up within about a day.
 

@@ -2,7 +2,7 @@
  * The budget decision, extracted from the Cordis glue so it can be tested
  * without a runtime. Pure apart from the injected spill store and stats sink.
  */
-import { classify } from './classify.js'
+import { classify, isExemptCommand, normalizeExemptCommands } from './classify.js'
 import { digest } from './digest.js'
 import { buildDigestContent, isAlreadyDigested } from './render.js'
 import { byteLength } from './text.js'
@@ -62,6 +62,28 @@ export function indicatesFailure(result, text) {
 }
 
 /**
+ * The configured minimum saving ratio, clamped to the supported range.
+ * @param {unknown} value
+ * @returns {number}
+ */
+export function minimumSavingRatio(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  return Math.min(0.95, Math.max(0, value))
+}
+
+/**
+ * Whether a preview saves enough of the original result by byte count.
+ * @param {number} beforeBytes
+ * @param {number} afterBytes
+ * @param {number} minimum
+ * @returns {boolean}
+ */
+export function reachesSavingRatio(beforeBytes, afterBytes, minimum) {
+  if (!(beforeBytes > 0)) return true
+  return (beforeBytes - afterBytes) / beforeBytes >= minimum
+}
+
+/**
  * Rewrite one accepted tool result when a digest applies.
  * @param {{ name: string, arguments?: unknown, callId?: unknown, parent?: unknown, agent?: { session?: { header?: { id?: string } } } }} exec
  * @param {{ isError?: boolean, content?: unknown }} result
@@ -81,6 +103,8 @@ export async function applyBudget(exec, result, decision, deps) {
   const { config, mode, stats } = deps
   const digestFn = deps.digestFn ?? digest
   const classifyFn = deps.classifyFn ?? classify
+  const exemptCommands = normalizeExemptCommands(config.exemptCommands)
+  const minSavingRatio = minimumSavingRatio(config.minSavingRatio)
   try {
     if (decision.kind !== 'accept') return decision
     // A structured `value` means the model reads JSON, not a preview.
@@ -98,12 +122,17 @@ export async function applyBudget(exec, result, decision, deps) {
     const shape = classifyFn(exec.name, exec.arguments)
     if (shape === null) return decision
     if (config[shapeGroup(shape)] !== true) return decision
+    if (isExemptCommand(exec.arguments, exemptCommands)) return decision
     const digested = digestFn(shape, text, { maxChars: config.maxContentChars, minChars: config.minChars })
     if (digested === null) return decision
 
     const sessionId = exec.agent?.session?.header?.id
     if (mode === 'dry-run') {
-      stats.record({ sessionId, shape, beforeChars: text.length, afterChars: digested.text.length, applied: false })
+      const omittedBytes = Math.max(0, byteLength(text) - byteLength(digested.text))
+      const preview = buildDigestContent(digested.text, { omittedBytes })
+      if (preview.length >= text.length) return decision
+      if (!reachesSavingRatio(byteLength(text), byteLength(preview), minSavingRatio)) return decision
+      stats.record({ sessionId, shape, beforeChars: text.length, afterChars: preview.length, applied: false })
       return decision
     }
 
@@ -125,6 +154,7 @@ export async function applyBudget(exec, result, decision, deps) {
     const omittedBytes = Math.max(0, byteLength(text) - byteLength(digested.text))
     const preview = buildDigestContent(digested.text, { ref, omittedBytes })
     if (preview.length >= text.length) return decision
+    if (!reachesSavingRatio(byteLength(text), byteLength(preview), minSavingRatio)) return decision
 
     stats.record({ sessionId, shape, beforeChars: text.length, afterChars: preview.length, applied: true })
     deps.log?.debug?.(`output-budget: ${shape} ${text.length} → ${preview.length} chars`)

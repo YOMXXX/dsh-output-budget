@@ -18,7 +18,7 @@ export function commandOf(args) {
 }
 
 /** Strip runner prefixes so the first real word is the command. */
-function normalizeCommand(command) {
+export function normalizeCommand(command) {
   let rest = command.trim()
   for (let guard = 0; guard < 8; guard += 1) {
     const stripped = rest
@@ -31,6 +31,41 @@ function normalizeCommand(command) {
     rest = stripped
   }
   return rest
+}
+
+/**
+ * Clean configured command prefixes. Empty entries are ignored and each value
+ * is bounded so a malformed config cannot grow the hot path.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export function normalizeExemptCommands(value) {
+  if (!Array.isArray(value)) return []
+  const seen = new Set()
+  const out = []
+  for (const entry of value) {
+    if (typeof entry !== 'string') continue
+    const normalized = normalizeCommand(entry.trim()).trim()
+    if (normalized === '' || normalized.length > 512 || seen.has(normalized)) continue
+    seen.add(normalized)
+    out.push(normalized)
+    if (out.length >= 64) break
+  }
+  return out
+}
+
+/**
+ * Whether one tool call's command matches an exempt prefix after the same
+ * wrapper normalization the classifier uses.
+ * @param {unknown} args
+ * @param {readonly string[]} prefixes
+ * @returns {boolean}
+ */
+export function isExemptCommand(args, prefixes) {
+  const command = commandOf(args)
+  if (command === null) return false
+  const normalized = normalizeCommand(command)
+  return prefixes.some((prefix) => prefix !== '' && normalized.startsWith(prefix))
 }
 
 /**

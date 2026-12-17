@@ -117,3 +117,15 @@ test('the /budget switch changes the mode for the running process', async () => 
   assert.match(handler({ rawInput: 'report' }).text, /mode: dry-run/)
   assert.match(handler({ rawInput: 'bogus' }).text, /usage: \/budget/)
 })
+
+test('/budget reports the new policy inputs', () => {
+  const fake = fakeContext()
+  plugin.apply(fake.ctx, {
+    ...CONFIG,
+    exemptCommands: ['git status', 'rg'],
+    minSavingRatio: 0.25,
+  })
+  const report = fake.commands[0].handler({ rawInput: 'report' }).text
+  assert.match(report, /exemptCommands: 2/)
+  assert.match(report, /minSavingRatio: 0\.25/)
+})

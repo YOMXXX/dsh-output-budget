@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyBudget } from '../src/policy.js'
+import { isExemptCommand, normalizeExemptCommands } from '../src/classify.js'
+import { applyBudget, minimumSavingRatio } from '../src/policy.js'
 
 const CONFIG = {
   enabled: true,
@@ -104,6 +105,15 @@ test('structured values are never rewritten', async () => {
   assert.equal(out, decision)
 })
 
+test('a decision that already carries a value is never rewritten', async () => {
+  const text = bigStatus()
+  const decision = accept([{ type: 'text', text }])
+  decision.value = { exitCode: 0 }
+  const out = await applyBudget(execFor('git status'), { isError: false, content: decision.content }, decision,
+    { config: CONFIG, mode: 'apply', spillStore: fakeSpill(), stats: fakeStats() })
+  assert.equal(out, decision)
+})
+
 test('disabled config and off mode pass through untouched', async () => {
   const text = bigStatus()
   const decision = accept([{ type: 'text', text }])
@@ -171,4 +181,62 @@ test('test output is skipped while digestTest stays off', async () => {
   const out = await applyBudget(execFor('pnpm test:run'), { isError: false, content: decision.content }, decision,
     { config: CONFIG, mode: 'apply', spillStore: fakeSpill(), stats: fakeStats() })
   assert.equal(out, decision)
+})
+
+test('exempt prefixes are normalized, bounded and match wrapped commands', () => {
+  const prefixes = normalizeExemptCommands([
+    '', ' git status ', 'git status', 'cd /repo && FOO=1 git status', 42,
+    'x'.repeat(513), ...Array.from({ length: 70 }, (_, index) => `cmd-${index}`),
+  ])
+  assert.equal(prefixes[0], 'git status')
+  assert.equal(prefixes[1], 'cmd-0')
+  assert.equal(prefixes.length, 64)
+  assert.deepEqual(normalizeExemptCommands(['cd /repo && FOO=1 git status']), ['git status'])
+  assert.equal(normalizeExemptCommands('not-an-array')[0], undefined)
+  assert.equal(isExemptCommand({ command: 'cd /repo && FOO=1 git status --short' }, ['git status']), true)
+  assert.equal(isExemptCommand({ command: 'git log -5' }, ['git status']), false)
+  assert.equal(isExemptCommand({ command: 'git status' }, []), false)
+})
+
+test('an exempt command keeps its original successful result', async () => {
+  const text = bigStatus()
+  const decision = accept([{ type: 'text', text }])
+  const out = await applyBudget(execFor('cd /repo && git status'), { isError: false, content: decision.content },
+    decision, {
+      config: { ...CONFIG, exemptCommands: ['git status'] },
+      mode: 'apply',
+      spillStore: fakeSpill(),
+      stats: fakeStats(),
+    })
+  assert.equal(out, decision)
+})
+
+test('the minimum saving ratio is measured against the final preview', async () => {
+  const text = 'a'.repeat(2000)
+  const decision = accept([{ type: 'text', text }])
+  const digestFn = () => ({ text: 'b'.repeat(1500) })
+  const deps = { config: CONFIG, mode: 'apply', spillStore: fakeSpill(), stats: fakeStats(), digestFn }
+  const kept = await applyBudget(execFor('git status'), { isError: false, content: decision.content }, decision, {
+    ...deps,
+    config: { ...CONFIG, minSavingRatio: 0.5 },
+  })
+  assert.equal(kept, decision)
+  const rewritten = await applyBudget(execFor('git status'), { isError: false, content: decision.content }, decision, {
+    ...deps,
+    config: { ...CONFIG, minSavingRatio: 0.1 },
+  })
+  assert.notEqual(rewritten, decision)
+  assert.match(rewritten.content[0].text, /Full formatted result stored at:/)
+  const records = []
+  const dryRunKept = await applyBudget(execFor('git status'), { isError: false, content: decision.content }, decision, {
+    ...deps,
+    mode: 'dry-run',
+    stats: { record: (entry) => records.push(entry) },
+    config: { ...CONFIG, minSavingRatio: 0.5 },
+  })
+  assert.equal(dryRunKept, decision)
+  assert.equal(records.length, 0)
+  assert.equal(minimumSavingRatio(2), 0.95)
+  assert.equal(minimumSavingRatio(-1), 0)
+  assert.equal(minimumSavingRatio('bad'), 0)
 })

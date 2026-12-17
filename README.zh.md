@@ -29,19 +29,28 @@ $ git log --oneline -80
 | `package` | `pnpm/npm/yarn/bun install|add|ci` | 警告 + 错误 + 尾部 |
 | `bash` | 其他 shell 调用 | 去 ANSI/进度帧、折叠重复行、首 40 + 尾 40、错误窗口 |
 
-只有同时满足「长度 ≥ `minChars`」「摘要更短」「不是已有摘要」时才重写。
+只有同时满足「长度 ≥ `minChars`」「包含恢复提示的最终预览严格更短」「不是已有摘要」「命令不被
+`exemptCommands` 覆盖」「最终预览满足 `minSavingRatio`」时才重写。默认值保持原有行为。
 
 ## 界面
 
-输入框工具条里有一个细条，显示本会话已省的 token，点开是预算面板：KPI（已省 / 重写次数 / 压缩率）、
-按形状的堆叠条与「次数 / 已省 / 占比」表、迷你柱状图，以及最近几条摘要（命令、压缩比、字节变化）。细条和面板读同一个会话
-投影，每次工具结果提交都会刷新，不轮询、不走 RPC。
+输入框工具条里有一个细条，显示本会话已省的 token，点开是预算面板：
+
+- KPI：已省字节/token、重写次数、压缩率。
+- 按形状的堆叠条与「次数 / 已省 / 占比」表，以及迷你柱状图。
+- **命令排行（最近）**：从最近 24 条摘要聚合，按已省字节排序。
+- **最近的摘要**：显示命令、原始大小、节省比例、预览大小和当前原文路径。路径旁提供复制按钮；
+  没有 spill 路径时（例如 `spill: false`）显示重跑提示。
+
+细条和面板读同一个会话投影，每次工具结果提交都会刷新，不轮询、不走 RPC。投影在只有宿主侧调用
+账本变化时会返回旧视图引用，避免无变化的客户端推送。
 
 ## 永远不做
 
 - **不重写失败**：`isError`、非零退出码、被信号中断、超时、被沙箱拒绝 —— 原样保留。
 - **不重写 `read`**：模型要的行就是它拿到的行。
-- **不改你的命令**：没有 pre-execute 改写，只改模型可见文本，`value` 保持原样。
+- **不覆盖结构化 `value`**：只替换已接受结果的模型可见文本，已有 `value` 时保持决策不变。
+- **不改你的命令**：没有 pre-execute 改写。
 - **不隐藏输出**：每次重写都带省略字节数和 locator，harness 界面仍把它识别为 spill 预览。
 
 ## 安装
@@ -58,7 +67,7 @@ dsh plugin --profile <profile> add dsh-output-budget
 
 ```sh
 dsh plugin --profile <profile> add \
-  https://github.com/YOMXXX/dsh-output-budget/releases/download/v0.2.2/dsh-output-budget-0.2.2.tgz
+  https://github.com/YOMXXX/dsh-output-budget/releases/download/v0.3.0/dsh-output-budget-0.3.0.tgz
 ```
 
 不编译、运行时也不下载任何东西：纯 ESM，无构建步骤、无外部二进制、无网络访问。
@@ -88,6 +97,8 @@ dsh plugin --profile <profile> add \
 | `digestSearch` | `true` | 搜索命中按文件聚合 |
 | `digestPackage` | `true` | 包管理器警告与错误 |
 | `digestTest` | `false` | 测试运行器输出，默认关闭 |
+| `exemptCommands` | `[]` | 按命令前缀豁免；匹配前会归一化 `cd ... &&`、`FOO=1` 等包装；空项忽略，最多 64 项、每项 512 字符 |
+| `minSavingRatio` | `0` | 最终预览（含恢复提示）至少节省的原文比例，限制在 0–0.95 |
 
 想先看数字再决定，就把 `mode` 设成 `dry-run`。
 
@@ -99,9 +110,10 @@ dsh plugin --profile <profile> add \
 output-budget (this process)
 inspected 41 result(s), rewrote 33
 saved 812,441 chars (~203,110 tokens)
+mode: apply · maxContentChars: 6000 · minChars: 1200 · spill: true · exemptCommands: 0 · minSavingRatio: 0
 ```
 
-`/budget dry-run`、`/budget on`、`/budget off` 可临时切换模式做 A/B；要跨重启生效仍改 patch。
+`/budget dry-run`、`/budget on`、`/budget off`、`/budget apply` 和 `/budget reset` 可临时切换/重置本进程状态做 A/B；要跨重启生效仍改 patch。报告会显示当前 `exemptCommands` 数量和 `minSavingRatio`。
 
 ## 离线报告
 
@@ -117,21 +129,23 @@ node scripts/ab.mjs records.jsonl   # {"command":"git status","output":"…"}
 - `digestTest` 默认关闭，因为各测试运行器输出差异大，建议按项目开启。
 - 摘要后结果是纯文本：Web 界面不再渲染成富终端卡片，但完整原文仍可经 spill 提示取回。
 - 只处理纯文本结果；带图片的结果原样放过。
-- 原文保存在 harness 管理的会话 spill 目录，保留策略跟随 harness 自身设置。
+- 原文保存在 harness 管理的会话 spill 目录，保留策略跟随 harness 自身设置；`spill` 关闭时面板显示重跑提示而非路径。
+- 面板的「命令排行」只汇总最近 24 条摘要，不代表全部历史。
+- 从 0.2.x 升级时 `outputBudget` 投影状态版本升到 2（新增了有界的 locator）；旧检查点会被丢弃并从日志重新折叠，不会修改会话日志本身。
 
 ## 开发
 
 ```sh
-node --test          # 36 个单测
+npm test             # 56 个单测
+npm run pack:check   # npm pack --dry-run
 node scripts/ab.mjs records.jsonl
 ```
 
 ## 兼容性
 
-- DSH `^0.2.3-alpha.2`。
-- 已在 DSH Desktop `0.2.3-alpha.2`（macOS）真实会话实测：`git status`/`git log` 摘要生效、失败命令
-  原样保留、spill locator 可写可读；细条与面板的注册已在客户端 slot 树里确认生效，但作者没有截图核对
-  排版细节。
+- DSH `^0.3.0-rc.2`（目标版本并在 `0.3.0-rc.2` 上验证）。
+- DSH peer 依赖同样为 `^0.3.0-rc.2`；不新增运行时依赖。
+- manifest 只面向 DSH 0.3，不再支持 0.2.x。
 
 ## 许可
 

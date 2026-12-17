@@ -27,6 +27,7 @@ function item(value) {
     command: string(record.command),
     omittedBytes: number(record.omittedBytes),
     previewBytes: number(record.previewBytes),
+    locator: string(record.locator).slice(0, 1024),
   }
 }
 

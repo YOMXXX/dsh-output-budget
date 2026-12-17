@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 — 2026-12-17
+
+DSH 0.3.0-rc.2 compatibility and recoverable, configurable budgeting.
+
+- **Recoverable digests**: each recent digest records a bounded spill `locator` extracted from
+  the exact retention notice (empty when unavailable, never guessed). The panel now shows the
+  original size, savings percentage, preview size and path, with a copy-path action; when no
+  path exists it shows a re-run hint.
+- **Top commands**: a recent-ranked aggregation over the last 24 digests, labelled as such.
+- **Policy controls**: `exemptCommands` (normalised command prefixes, capped at 64 × 512 chars)
+  and `minSavingRatio` (0–0.95, measured against the final preview including its notice).
+  `/budget report` prints both.
+- **Current contracts**: `engines.dsh` and DSH peer dependencies target `^0.3.0-rc.2`; the
+  projection registration result is explicitly observed through `Promise.resolve`; the view
+  factory keeps its reference when only the host-side call ledger changes.
+- **Projection v2**: the projection state version moves from 1 to 2 to carry locators. Old
+  checkpoints re-fold from the session log; no session event is added or rewritten.
+- **Tests**: current thenable registration, spill-notice/locator parsing, reference stability,
+  exempt prefixes, saving ratio, policy report, theme-token/manifest compatibility and the
+  client helpers. 56 unit tests.
+
 ## 0.2.2 — 2026-11-26
 
 Docs-only release, so the package page on npm says what is true.

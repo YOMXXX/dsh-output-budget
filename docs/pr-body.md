@@ -9,8 +9,8 @@ Digests noisy tool output before it reaches the model, keeps the full text one `
 - Live digests on real `git status` / `git log` / `grep` output in a dirty repo, checked against the original.
 - Failure passthrough: non-zero exit, timeout and sandbox denial all leave the text unchanged.
 - Spill round trip: the locator printed in the preview returns the complete original.
-- 39 unit tests, including the Cordis glue (`/budget` and the waterfall), plus `scripts/ab.mjs`, an offline replay that fails if a failure line would be lost.
+- 56 unit tests, including the Cordis glue (`/budget` and the waterfall), current thenable projection registration, spill-notice/locator parsing, policy controls and view-reference stability, plus `scripts/ab.mjs`, an offline replay that fails if a failure line would be lost.
 
-**Install.** No build step, no external binary, no network access at runtime, zero runtime dependencies. Published on npm as `dsh-output-budget`: `dsh plugin add dsh-output-budget` (currently 0.2.2). The browser half is plain ESM that registers a composer chip and a `shell.overlay` panel; the host half ships no dependency.
+**Install.** No build step, no external binary, no network access at runtime, zero runtime dependencies. Published on npm as `dsh-output-budget`: `dsh plugin add dsh-output-budget` (currently 0.3.0). The browser half is plain ESM that registers a composer chip and a `shell.overlay` panel; the host half ships no dependency.
 
 This PR adds one file: `data/plugins/YOMXXX__dsh-output-budget.yml`.

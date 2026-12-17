@@ -18,6 +18,8 @@ const MAX_CALLS = 64
 
 /** The retention notice this plugin appends. */
 const NOTICE = /\(Omitted (\d+) bytes\./
+const LOCATOR_MARKER = 'Full formatted result stored at: '
+const LOCATOR_HINT = '. Use read with offset/limit'
 
 /**
  * Byte count claimed by the trailing notice, or null when there is none.
@@ -31,6 +33,23 @@ export function omittedBytesOf(text) {
   if (match === null) return null
   const bytes = Number(match[1])
   return Number.isFinite(bytes) && bytes >= 0 ? bytes : null
+}
+
+/**
+ * Recover the spill locator from this plugin's model-facing notice. Only the
+ * exact notice wording is recognized; an unknown future wording yields null
+ * instead of guessing a path.
+ * @param {string} text
+ * @returns {string | null}
+ */
+export function locatorOf(text) {
+  const start = text.lastIndexOf(LOCATOR_MARKER)
+  if (start < 0) return null
+  const rest = text.slice(start + LOCATOR_MARKER.length)
+  const end = rest.indexOf(LOCATOR_HINT)
+  if (end <= 0) return null
+  const locator = rest.slice(0, end).trim()
+  return locator === '' || locator.length > 1024 ? null : locator
 }
 
 /**
@@ -86,6 +105,33 @@ function viewOf(state) {
 }
 
 /**
+ * A view factory whose result stays reference-stable when only the host-side
+ * call ledger changes. `tools/post-execute` sees a call before its result, and
+ * that call currently changes the projection state without changing anything
+ * this client shows.
+ * @returns {(state: Record<string, any>) => Record<string, any>}
+ */
+export function createView() {
+  let previousState
+  let previousView
+  return function view(state) {
+    if (
+      previousView !== undefined
+      && previousState.rewritten === state.rewritten
+      && previousState.savedBytes === state.savedBytes
+      && previousState.previewBytes === state.previewBytes
+      && previousState.byShape === state.byShape
+      && previousState.items === state.items
+      && previousState.lastShape === state.lastShape
+    ) return previousView
+    const next = viewOf(state)
+    previousState = state
+    previousView = next
+    return next
+  }
+}
+
+/**
  * Register the projection on the calling context.
  * @param {import('@deepseek-ai/cordis').Context} ctx
  * @returns {Promise<unknown>} registration handle
@@ -94,7 +140,7 @@ export function registerOutputBudget(ctx) {
   return ctx.sessionProjections.register({
     key: PROJECTION_KEY,
     stateSchema: StateSchema,
-    stateVersion: 1,
+    stateVersion: 2,
     init: emptyState,
     apply(state, event) {
       if (event.type === 'tool/call') {
@@ -134,6 +180,7 @@ export function registerOutputBudget(ctx) {
       if (omitted === null) return calls === state.calls ? state : { ...state, calls }
 
       const shape = call === undefined || call.command === '' ? 'bash' : classifyCommand(call.command)
+      const locator = locatorOf(text)
       const previous = state.byShape[shape] ?? { count: 0, savedBytes: 0 }
       const item = {
         seq: event.seq,
@@ -142,6 +189,7 @@ export function registerOutputBudget(ctx) {
         command: commandLabel(call?.command ?? ''),
         omittedBytes: omitted,
         previewBytes: Math.max(0, Buffer.byteLength(text, 'utf8') - noticeBytes(text)),
+        locator: locator ?? '',
       }
       return {
         ...state,
@@ -154,6 +202,6 @@ export function registerOutputBudget(ctx) {
         lastShape: shape,
       }
     },
-    wire: { viewSchema: ViewSchema, view: viewOf, summary: false },
+    wire: { viewSchema: ViewSchema, view: createView(), summary: false },
   })
 }

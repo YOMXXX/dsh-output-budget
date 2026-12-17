@@ -30,23 +30,35 @@ $ git log --oneline -80
 | `package` | `pnpm/npm/yarn/bun install|add|ci` | warnings + errors + tail |
 | `bash` | any other shell call | ANSI/progress-frame cleanup, repeated-line folding, head 40 + tail 40, error windows |
 
-A rewrite only happens when the result is at least `minChars` long, the preview is strictly smaller, and
-the result is not already a preview.
+A rewrite only happens when the result is at least `minChars` long, the preview including its
+recovery notice is strictly smaller, the result is not already a preview, the command is not
+covered by `exemptCommands`, and the final preview meets `minSavingRatio`. Defaults preserve the
+previous behaviour.
 
 ## In the app
 
 A compact chip sits in the composer tool row and shows how much this session has saved; clicking it
-opens the budget panel: a KPI band (saved, rewrites, compression), a per-shape stacked bar with a
-runs/saved/share table and a sparkline, and the last digests with their command and reduction. The chip and panel read
-one session projection, so they update on every committed tool result without polling.
+opens the budget panel:
+
+- KPI band: saved bytes/tokens, rewrites and compression.
+- Per-shape stacked bar with a runs/saved/share table and a compact sparkline.
+- **Top commands (recent)** aggregated from the last 24 digests, ranked by saved bytes.
+- **Recent digests** with the exact command, original size, savings percentage, preview size and
+  the current full-text path. Each path has a copy button; when no spill path exists (for example
+  `spill: false`), the row says to re-run the command instead.
+
+The chip and panel read one session projection, so they update on every committed tool result
+without polling. The projection returns the previous view reference when only the host-side call
+ledger changed, avoiding unchanged client pushes.
 
 ## What it never does
 
 - **Never rewrites a failure.** `isError`, a non-zero exit code, a signal, a timeout, or a sandbox denial
   keeps the result byte for byte.
 - **Never rewrites `read`.** Lines the model asked for are the lines it gets.
-- **Never edits your command.** There is no pre-execute rewrite; only the model-facing text changes, and
-  `value` stays intact.
+- **Never overwrites a structured value.** Only the model-facing text content of an accepted result
+  is replaced; an existing `value` keeps the decision untouched.
+- **Never edits your command.** There is no pre-execute rewrite.
 - **Never hides output.** Every rewrite carries the omitted byte count and a locator; the harness UI still
   recognises the notice as a spill preview.
 
@@ -64,7 +76,7 @@ To pin one exact build instead of tracking `latest`, install the tarball attache
 
 ```sh
 dsh plugin --profile <profile> add \
-  https://github.com/YOMXXX/dsh-output-budget/releases/download/v0.2.2/dsh-output-budget-0.2.2.tgz
+  https://github.com/YOMXXX/dsh-output-budget/releases/download/v0.3.0/dsh-output-budget-0.3.0.tgz
 ```
 
 Nothing is compiled and nothing is downloaded at runtime: the package is plain ESM, with no build step, no
@@ -95,6 +107,8 @@ Patch the row in your profile's `cordis.patch.yml`:
 | `digestSearch` | `true` | Group many matches by file |
 | `digestPackage` | `true` | Package-manager warnings and errors |
 | `digestTest` | `false` | Test-runner output, off by default |
+| `exemptCommands` | `[]` | Command prefixes to leave untouched. `cd ... &&`, `FOO=1` and similar wrappers are normalised before matching; empty entries are ignored, at most 64 entries of up to 512 characters |
+| `minSavingRatio` | `0` | Require the final preview (including recovery notice) to save at least this fraction of the original bytes, clamped to 0–0.95 |
 
 Start with `mode: dry-run` if you want to see the numbers before anything is rewritten.
 
@@ -107,11 +121,12 @@ output-budget (this process)
 inspected 41 result(s), rewrote 33
 saved 812,441 chars (~203,110 tokens)
   session-…  33/41 rewritten, saved 812,441 chars [git-log 212,004, search 402,110, bash 198,327]
-mode: apply · maxContentChars: 6000 · minChars: 1200 · spill: true
+mode: apply · maxContentChars: 6000 · minChars: 1200 · spill: true · exemptCommands: 0 · minSavingRatio: 0
 ```
 
-`/budget dry-run`, `/budget on`, `/budget off` switch the mode for the running process, so you can A/B
-without editing a patch file; an edit to the patch layer is what survives a restart.
+`/budget dry-run`, `/budget on`, `/budget off`, `/budget apply` and `/budget reset` change the
+running process, so you can A/B without editing a patch file; an edit to the patch layer is what
+survives a restart. The report also shows the current `exemptCommands` count and `minSavingRatio`.
 
 ## Offline report
 
@@ -130,22 +145,25 @@ node scripts/ab.mjs records.jsonl   # {"command":"git status","output":"…"}
   The UI still shows the spill affordance for the full text.
 - Only text results are inspected; image-bearing results pass through untouched.
 - Saved text lives in the session spill directory managed by the harness, so retention follows the
-  harness's own spill policy.
+  harness's own spill policy. When `spill` is off, the panel shows a re-run hint instead of a path.
+- The panel's Top commands view summarises the latest 24 digests only, not all history.
+- Upgrading from 0.2.x bumps the `outputBudget` projection state version to 2 (it now carries
+  bounded locators for recovery). Old checkpoints are discarded and re-folded from the log; the
+  session log itself is not changed.
 
 ## Development
 
 ```sh
-node --test          # 36 unit tests
+npm test             # 56 unit tests
+npm run pack:check   # npm pack --dry-run
 node scripts/ab.mjs records.jsonl
 ```
 
 ## Compatibility
 
-- DSH `^0.2.3-alpha.2`.
-- Verified on DSH Desktop `0.2.3-alpha.2` (macOS) in a live session: the `git status` and `git log`
-  digests fired, a failing command kept its full output, and the spilled locator was written and read
-  back. The chip and panel registrations were verified live through the client slot tree; their visual
-  result was not screenshotted, so the layout itself is unverified by the author.
+- DSH `^0.3.0-rc.2` (targeted and verified on `0.3.0-rc.2`).
+- DSH peer dependencies are also `^0.3.0-rc.2`; no runtime dependency is added.
+- The manifest targets DSH 0.3 only; DSH 0.2.x is no longer supported.
 
 ## License
 
