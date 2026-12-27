@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — 2026-12-27
+
+DSH 0.4.0-rc.1 compatibility.
+
+- `engines.dsh` and the DSH peer dependency now accept `^0.3.0-rc.2 || ^0.4.0-rc.1`: the manifest
+  supports both the DSH 0.3 line and DSH 0.4.0-rc.1.
+- Checked against the DSH 0.4 upgrade guides: the `tools/post-execute` waterfall signature,
+  `ctx.get('spillStore').saveText` input, projection registration and the
+  `conversation.input.right` / `shell.overlay` client slots are unchanged. No runtime code changes
+  were needed.
+- 56 unit tests green.
+
 ## 0.3.0 — 2026-12-17
 
 DSH 0.3.0-rc.2 compatibility and recoverable, configurable budgeting.
