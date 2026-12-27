@@ -24,10 +24,10 @@ const THEME_TOKENS = new Set([
 
 test('the manifest targets the running DSH release', async () => {
   const manifest = JSON.parse(await read('package.json'))
-  assert.equal(manifest.version, '0.3.0')
-  assert.equal(manifest.engines.dsh, '^0.3.0-rc.2')
+  assert.equal(manifest.version, '0.4.0')
+  assert.equal(manifest.engines.dsh, '^0.3.0-rc.2 || ^0.4.0-rc.1')
   for (const [name, range] of Object.entries(manifest.peerDependencies)) {
-    if (name.startsWith('@deepseek-ai/dsh-')) assert.equal(range, '^0.3.0-rc.2')
+    if (name.startsWith('@deepseek-ai/dsh-')) assert.equal(range, '^0.3.0-rc.2 || ^0.4.0-rc.1')
   }
 })
 

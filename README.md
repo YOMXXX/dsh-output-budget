@@ -72,11 +72,10 @@ From the CLI:
 dsh plugin --profile <profile> add dsh-output-budget
 ```
 
-To pin one exact build instead of tracking `latest`, install the tarball attached to a release:
+To pin one exact build instead of tracking `latest`, install an exact version:
 
 ```sh
-dsh plugin --profile <profile> add \
-  https://github.com/YOMXXX/dsh-output-budget/releases/download/v0.3.0/dsh-output-budget-0.3.0.tgz
+dsh plugin --profile <profile> add dsh-output-budget@0.4.0
 ```
 
 Nothing is compiled and nothing is downloaded at runtime: the package is plain ESM, with no build step, no
@@ -161,9 +160,9 @@ node scripts/ab.mjs records.jsonl
 
 ## Compatibility
 
-- DSH `^0.3.0-rc.2` (targeted and verified on `0.3.0-rc.2`).
-- DSH peer dependencies are also `^0.3.0-rc.2`; no runtime dependency is added.
-- The manifest targets DSH 0.3 only; DSH 0.2.x is no longer supported.
+- DSH `^0.3.0-rc.2 || ^0.4.0-rc.1` (targets the DSH 0.3 and 0.4 lines; verified on `0.4.0-rc.1`).
+- DSH peer dependencies use the same range; no runtime dependency is added.
+- The manifest supports DSH 0.3 and 0.4; DSH 0.2.x is no longer supported.
 
 ## License
 

@@ -63,11 +63,10 @@ DSH 里：**插件 → 添加插件 →** 搜索 `dsh-output-budget` → **安�
 dsh plugin --profile <profile> add dsh-output-budget
 ```
 
-想固定某个具体版本（而不是跟 `latest`），装 Release 附件里的 tarball：
+想固定某个具体版本（而不是跟 `latest`），直接安装精确版本：
 
 ```sh
-dsh plugin --profile <profile> add \
-  https://github.com/YOMXXX/dsh-output-budget/releases/download/v0.3.0/dsh-output-budget-0.3.0.tgz
+dsh plugin --profile <profile> add dsh-output-budget@0.4.0
 ```
 
 不编译、运行时也不下载任何东西：纯 ESM，无构建步骤、无外部二进制、无网络访问。
@@ -143,9 +142,9 @@ node scripts/ab.mjs records.jsonl
 
 ## 兼容性
 
-- DSH `^0.3.0-rc.2`（目标版本并在 `0.3.0-rc.2` 上验证）。
-- DSH peer 依赖同样为 `^0.3.0-rc.2`；不新增运行时依赖。
-- manifest 只面向 DSH 0.3，不再支持 0.2.x。
+- DSH `^0.3.0-rc.2 || ^0.4.0-rc.1`（面向 DSH 0.3 与 0.4，已在 `0.4.0-rc.1` 上验证）。
+- DSH peer 依赖使用相同范围；不新增运行时依赖。
+- manifest 支持 DSH 0.3 与 0.4，不再支持 0.2.x。
 
 ## 许可
 
